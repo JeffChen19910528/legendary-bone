@@ -35,13 +35,24 @@ function applySettings() {
   if (gameSpeedValue) gameSpeedValue.textContent = settingsStore.pct(settingsStore.gameSpeedMul);
 }
 
+/** Builds the "key label | key label" hint from data — no HTML string parsing. */
+function renderControlsHint() {
+  const ctrl = document.getElementById('ctrl');
+  if (!ctrl) return;
+  ctrl.replaceChildren(...T('ctrl').flatMap(([keys, label], i) => {
+    const span = document.createElement('span');
+    span.textContent = keys;
+    return [...(i ? [' | '] : []), span, ' ' + label];
+  }));
+}
+
 function applyLanguage() {
   document.documentElement.lang = settingsStore.lang === 'zh' ? 'zh-TW' : settingsStore.lang;
   document.title = T('pageTitle');
   const setText = (id, key) => { const el = document.getElementById(id); if (el) el.textContent = T(key); };
   setText('hd', 'heading');
   setText('sub', 'sub');
-  const ctrl = document.getElementById('ctrl'); if (ctrl) ctrl.innerHTML = T('ctrl');
+  renderControlsHint();
   setText('settings-title', 'settings');
   setText('move-speed-label', 'moveSpeed');
   setText('game-speed-label', 'gameSpeed');

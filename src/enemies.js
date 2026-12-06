@@ -4,6 +4,7 @@ import { GR, MXF } from './constants.js';
 import { G, P } from './state.js';
 import { dt } from './settings.js';
 import { sfx } from './audio.js';
+import { spawnProj } from './projectiles.js';
 import { TAUNTS } from './data/taunts.js';
 
 export function tTick(e, d) {
@@ -33,7 +34,7 @@ export function updateEnemies() {
         e.x += e.vx * d; if (e.x <= e.sx || e.x + e.w >= e.ex) e.vx *= -1;
         e.wT += .055 * d; e.y = e.baseY + Math.sin(e.wT) * 22; break;
       case 'snail':
-        e.sT += d; if (e.sT >= e.sI) { e.sT = 0; G.projs.push({ x: e.x + (e.dir > 0 ? e.w : 0), y: e.y + e.h / 2 - 5, vx: e.dir * 4.5, vy: 0, life: 130, kind: 'slime', g: false }); sfx('shoot'); } break;
+        e.sT += d; if (e.sT >= e.sI) { e.sT = 0; spawnProj({ x: e.x + (e.dir > 0 ? e.w : 0), y: e.y + e.h / 2 - 5, vx: e.dir * 4.5, vy: 0, life: 130, kind: 'slime', g: false }); sfx('shoot'); } break;
       case 'turtle':
         if (e.stunT > 0) { e.stunT -= d; break; }
         e.x += e.vx * d; if (e.x <= e.sx || e.x + e.w >= e.ex) e.vx *= -1; break;
@@ -50,17 +51,17 @@ export function updateEnemies() {
         e.sT += d; if (e.sT >= e.sI) {
           e.sT = 0;
           const tx = P.x + 15 - e.x - 14, ty = P.y + 16 - e.y - 12, dd = Math.sqrt(tx * tx + ty * ty) || 1;
-          G.projs.push({ x: e.x + (e.dir > 0 ? e.w : 0), y: e.y + 4, vx: tx / dd * 5, vy: ty / dd * 5 - 3, life: 100, kind: 'venom', g: true }); sfx('shoot');
+          spawnProj({ x: e.x + (e.dir > 0 ? e.w : 0), y: e.y + 4, vx: tx / dd * 5, vy: ty / dd * 5 - 3, life: 100, kind: 'venom', g: true }); sfx('shoot');
         } break;
       }
       case 'spider':
         e.y += e.vy * d; if (e.y >= e.groundY) { e.y = e.groundY; e.vy = -Math.abs(e.vy); } if (e.y <= e.topY) { e.y = e.topY; e.vy = Math.abs(e.vy); } break;
       case 'demon':
         e.x += e.vx * d; if (e.x <= e.sx || e.x + e.w >= e.ex) e.vx *= -1;
-        e.sT += d; if (e.sT >= e.sI) { e.sT = 0; const dir = P.x > e.x ? 1 : -1; G.projs.push({ x: e.x + (dir > 0 ? e.w : 0), y: e.y + 8, vx: dir * 6, vy: -.5, life: 120, kind: 'fireball', g: true }); sfx('shoot'); } break;
+        e.sT += d; if (e.sT >= e.sI) { e.sT = 0; const dir = P.x > e.x ? 1 : -1; spawnProj({ x: e.x + (dir > 0 ? e.w : 0), y: e.y + 8, vx: dir * 6, vy: -.5, life: 120, kind: 'fireball', g: true }); sfx('shoot'); } break;
       case 'robot':
         e.x += e.vx * d; if (e.x <= e.sx || e.x + e.w >= e.ex) e.vx *= -1;
-        e.sT += d; if (e.sT >= e.sI) { e.sT = 0; const dir = P.x > e.x ? 1 : -1; G.projs.push({ x: e.x + (dir > 0 ? e.w : 0), y: e.y + 10, vx: dir * 14, vy: 0, life: 50, kind: 'laser', g: false }); sfx('shoot'); } break;
+        e.sT += d; if (e.sT >= e.sI) { e.sT = 0; const dir = P.x > e.x ? 1 : -1; spawnProj({ x: e.x + (dir > 0 ? e.w : 0), y: e.y + 10, vx: dir * 14, vy: 0, life: 50, kind: 'laser', g: false }); sfx('shoot'); } break;
     }
   }
 }

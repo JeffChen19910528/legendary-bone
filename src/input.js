@@ -19,18 +19,26 @@ export function anyStoryAdvancePressed() {
   return !!(K.ArrowLeft || K.ArrowRight || K.ArrowUp || K.Space || K.KeyA || K.KeyD || K.KeyW || K.Enter);
 }
 
+/** Keys typed into the open settings panel belong to its slider/select, not the game. */
+const fromSettings = (e) => !!e.target?.closest?.('#settings-panel:not([hidden])');
+
+export function releaseAllKeys() { for (const code of Object.keys(K)) K[code] = false; }
+
 export function initInput({ restartLevel, startFresh }) {
   window.addEventListener('keydown', (e) => {
+    if (fromSettings(e)) return;
     ensureAudio();
     K[e.code] = true;
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space'].includes(e.code)) e.preventDefault();
-    if (e.code === 'KeyR' && G.state !== 'win') restartLevel();
+    if (e.code === 'KeyR' && ['play', 'dead', 'levelClear'].includes(G.state)) restartLevel();
     if (G.state === 'dead' && ['ArrowUp', 'Space', 'KeyW', 'KeyZ'].includes(e.code)) restartLevel();
   });
   window.addEventListener('keyup', (e) => { K[e.code] = false; });
+  window.addEventListener('blur', releaseAllKeys); // keyup is lost when focus leaves mid-press
   window.addEventListener('pointerdown', ensureAudio, { once: true });
 
   window.addEventListener('keydown', (e) => {
+    if (fromSettings(e)) return;
     if (e.code === 'KeyR' && G.state === 'win') { startFresh(); }
     if (G.state === 'charSelect') {
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') { G.selectedChar = (G.selectedChar + CHARS.length - 1) % CHARS.length; sfx('select'); }

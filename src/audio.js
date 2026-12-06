@@ -74,7 +74,14 @@ export function noise(dur = .18, vol = .24, delay = 0) {
   src.start(t);
 }
 
+const SFX_GAP = .04; // seconds; many enemies firing at once must not pile up audio nodes
+const lastPlayed = new Map();
+
 export function sfx(name) {
+  if (!audioReady || muted || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  if (now - (lastPlayed.get(name) ?? -1) < SFX_GAP) return;
+  lastPlayed.set(name, now);
   switch (name) {
     case 'select': tone(520, .07, 'triangle', .22); tone(780, .09, 'triangle', .18, .06); break;
     case 'start': tone(330, .1, 'triangle', .24); tone(494, .1, 'triangle', .22, .08); tone(659, .16, 'triangle', .2, .16); break;

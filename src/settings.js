@@ -16,7 +16,29 @@ function memoryStorage() {
   };
 }
 
-export const defaultStorage = (typeof localStorage !== 'undefined') ? localStorage : memoryStorage();
+/**
+ * Wraps a Web Storage backend so that blocked storage (privacy settings,
+ * sandboxed frames, quota exceeded) degrades to memory instead of throwing
+ * during module init and leaving a blank game.
+ */
+export function createSafeStorage(getBackend) {
+  const fallback = memoryStorage();
+  let backend = null;
+  try { backend = getBackend() || null; } catch { /* access itself can throw SecurityError */ }
+  return {
+    getItem(k) {
+      const local = fallback.getItem(k);
+      if (local !== null || !backend) return local;
+      try { return backend.getItem(k); } catch { return null; }
+    },
+    setItem(k, v) {
+      fallback.setItem(k, v);
+      try { backend?.setItem(k, v); } catch { /* keep the in-memory copy */ }
+    },
+  };
+}
+
+export const defaultStorage = createSafeStorage(() => globalThis.localStorage);
 
 export function migrateSettings(storage = defaultStorage) {
   if (storage.getItem('legendary-bone-settings-version') !== SETTINGS_VERSION) {
@@ -37,11 +59,14 @@ migrateSettings();
 
 export let playerSpeedMul = readPct('legendary-bone-move-speed', DEFAULT_MOVE_SPEED, 120) / 100;
 export let gameSpeedMul = readPct('legendary-bone-game-speed', DEFAULT_GAME_SPEED, 115) / 100;
-export let lang = defaultStorage.getItem('legendary-bone-lang') || 'zh';
+export const LANGS = ['zh', 'en', 'ja'];
+// Stored values are user-editable: only accept known ones.
+const toLang = (v) => (LANGS.includes(v) ? v : 'zh');
+export let lang = toLang(defaultStorage.getItem('legendary-bone-lang'));
 
 export function setLang(v) {
-  lang = v;
-  defaultStorage.setItem('legendary-bone-lang', v);
+  lang = toLang(v);
+  defaultStorage.setItem('legendary-bone-lang', lang);
 }
 
 export function pct(v) { return Math.round(v * 100) + '%'; }

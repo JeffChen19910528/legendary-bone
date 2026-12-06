@@ -74,6 +74,8 @@ legendary-bone/
 
 - HTML5 Canvas 2D
 - 原生 JavaScript（ES modules）
+- 固定 60Hz 模擬步長（遊戲速度與螢幕更新率無關）；以 x 軸空間索引做碰撞與可視範圍裁切
+- 建置時自動產生 Content-Security-Policy（僅允許內嵌腳本雜湊，禁止任何網路連線）
 - Web Audio API
 - 開發時原始碼拆分為 `src/` 下的 ES modules，以 esbuild 建置成單一 `index.html`；建置完成後 `index.html` 不需任何建置工具或伺服器，可直接在瀏覽器開啟執行（支援 `file://`）
 
@@ -161,6 +163,8 @@ legendary-bone/
 
 - HTML5 Canvas 2D
 - Vanilla JavaScript (ES modules)
+- Fixed 60Hz simulation step (game speed no longer depends on refresh rate); x-axis spatial index for collisions and view culling
+- The build generates a Content-Security-Policy (only the hashed inline script may run; no network access)
 - Web Audio API
 - Dev source is split into ES modules under `src/`, bundled by esbuild into a single `index.html`; the built `index.html` needs no build tools or server and runs directly in the browser (including via `file://`)
 
@@ -248,6 +252,8 @@ legendary-bone/
 
 - HTML5 Canvas 2D
 - バニラ JavaScript（ES modules）
+- 固定 60Hz のシミュレーション（ゲーム速度はリフレッシュレートに依存しない）。x 軸の空間インデックスで当たり判定と画面外カリング
+- ビルド時に Content-Security-Policy を生成（ハッシュ一致のインラインスクリプトのみ実行、ネットワーク接続は禁止）
 - Web Audio API
 - 開発用ソースは `src/` 以下の ES modules に分割し、esbuild で単一の `index.html` にビルド。ビルド後の `index.html` はビルドツールやサーバー不要で、`file://` を含めブラウザで直接開いて実行できる
 

@@ -5,6 +5,7 @@ import { G, P } from './state.js';
 import { dt, playerSpeedMul } from './settings.js';
 import { sfx } from './audio.js';
 import { boom, addF } from './effects.js';
+import { forEachNear, subsetOf } from './spatial.js';
 import { DMSG } from './data/deathMessages.js';
 
 export { GR, MXF };
@@ -29,6 +30,42 @@ export function killP(msg) {
   boom(P.x + 15, P.y + 16, '#ff6b35', 14); addF(P.x + 15, P.y - 22, '💀 汪！', '#ff6b35');
 }
 
+const isBreakable = (pl) => pl.type === 'crumble' || pl.type === 'fake' || pl.type === 'sand';
+
+function collideX(pl) {
+  if (pl.type === 'broken') return;
+  if (ov(P.x, P.y, P.w, P.h, pl.x, pl.y, pl.w, pl.h)) { P.x = P.vx > 0 ? pl.x - P.w : pl.x + pl.w; P.vx = 0; }
+}
+
+/** Returns true when the platform killed the player. */
+function collideY(pl, d) {
+  if (pl.type === 'broken' || !ov(P.x, P.y, P.w, P.h, pl.x, pl.y, pl.w, pl.h)) return false;
+  if (P.y + P.h - P.vy * d <= pl.y + 6 && P.vy >= 0) {
+    P.y = pl.y - P.h;
+    if (pl.type === 'bounce') { P.vy = G.charJV * 1.45; sfx('bounce'); addF(pl.x + pl.w / 2, pl.y - 22, '汪！BOING！', '#ffd700'); boom(P.x + 15, P.y + 32, '#ffd700', 7); }
+    else if (pl.type === 'death' || pl.type === 'lava') { killP('"' + pl.label + '"不安全，小汪昇天'); return true; }
+    else {
+      P.vy = 0; P.onGround = true;
+      if (pl.type === 'crumble' && !pl.broken) { pl.broken = true; pl.breakT = 50; }
+      if (pl.type === 'fake' && !pl.broken) { pl.broken = true; pl.breakT = 32; addF(pl.x + pl.w / 2, pl.y - 18, '假的啦！', '#ff6b35'); }
+      if (pl.type === 'sand') { pl.sinkT = (pl.sinkT || 0) + 1; if (pl.sinkT > 120 && !pl.broken) { pl.broken = true; addF(pl.x + pl.w / 2, pl.y - 18, '沙台崩了！', '#f5a623'); } }
+      if (pl.type === 'ice') P.vx = P.iceA;
+      if (pl.type === 'conv') P.vx += pl.dir * 2.5;
+      if (pl.type === 'moving' || pl.type === 'elev') G.onMoving = pl;
+    }
+  } else if (P.vy < 0) { P.y = pl.y + pl.h; P.vy = 0; }
+  return false;
+}
+
+function hitSpike(sp) {
+  if (!ov(P.x + 2, P.y + 2, P.w - 4, P.h - 4, sp.x, sp.y, sp.w, sp.h)) return false;
+  killP('尖刺穿過狗狗的圓滾身體'); return true;
+}
+
+function collectCoin(c) {
+  if (!c.got && ov(P.x, P.y, P.w, P.h, c.x - 10, c.y - 10, 20, 20)) { c.got = true; G.score += c.bone ? 80 : 50; sfx(c.bone ? 'bone' : 'coin'); addF(c.x, c.y - 12, c.bone ? '+80 🦴' : '+50', '#ffd700'); }
+}
+
 export function physicsStep(K) {
   const d = dt();
   G.onMoving = null;
@@ -44,43 +81,22 @@ export function physicsStep(K) {
   P.vy = Math.min(P.vy + GR * d, MXF);
   P.x += P.vx * d; P.onGround = false;
   // X collision
-  for (const pl of G.plats) {
-    if (pl.type === 'broken') continue;
-    if (ov(P.x, P.y, P.w, P.h, pl.x, pl.y, pl.w, pl.h)) { P.x = P.vx > 0 ? pl.x - P.w : pl.x + pl.w; P.vx = 0; }
-  }
+  forEachNear(G.plats, P, collideX);
   P.y += P.vy * d;
   // Y collision
-  for (const pl of G.plats) {
-    if (pl.type === 'broken') continue;
-    if (ov(P.x, P.y, P.w, P.h, pl.x, pl.y, pl.w, pl.h)) {
-      if (P.y + P.h - P.vy * d <= pl.y + 6 && P.vy >= 0) {
-        P.y = pl.y - P.h;
-        if (pl.type === 'bounce') { P.vy = G.charJV * 1.45; sfx('bounce'); addF(pl.x + pl.w / 2, pl.y - 22, '汪！BOING！', '#ffd700'); boom(P.x + 15, P.y + 32, '#ffd700', 7); }
-        else if (pl.type === 'death' || pl.type === 'lava') { killP('"' + pl.label + '"不安全，小汪昇天'); return; }
-        else {
-          P.vy = 0; P.onGround = true;
-          if (pl.type === 'crumble' && !pl.broken) { pl.broken = true; pl.breakT = 50; }
-          if (pl.type === 'fake' && !pl.broken) { pl.broken = true; pl.breakT = 32; addF(pl.x + pl.w / 2, pl.y - 18, '假的啦！', '#ff6b35'); }
-          if (pl.type === 'sand') { pl.sinkT = (pl.sinkT || 0) + 1; if (pl.sinkT > 120) { pl.broken = true; addF(pl.x + pl.w / 2, pl.y - 18, '沙台崩了！', '#f5a623'); } }
-          if (pl.type === 'ice') P.vx = P.iceA;
-          if (pl.type === 'conv') P.vx += pl.dir * 2.5;
-          if (pl.type === 'moving' || pl.type === 'elev') G.onMoving = pl;
-        }
-      } else if (P.vy < 0) { P.y = pl.y + pl.h; P.vy = 0; }
-    }
-  }
+  if (forEachNear(G.plats, P, (pl) => collideY(pl, d))) return;
   G.coyoteT = P.onGround ? 8 : Math.max(0, G.coyoteT - d);
-  // Reset sand
-  for (const pl of G.plats) if (pl.type === 'sand' && !pl.broken && pl.sinkT > 0 && !(P.onGround && P.y + P.h >= pl.y - 2 && P.y + P.h <= pl.y + 4 && P.x + P.w > pl.x && P.x < pl.x + pl.w)) pl.sinkT = Math.max(0, pl.sinkT - 1);
-  // Update crumble/fake/sand
-  for (const pl of G.plats) {
-    if ((pl.type === 'crumble' || pl.type === 'fake') && pl.broken) { pl.breakT--; if (pl.breakT <= 0) pl.type = 'broken'; }
-    if (pl.type === 'sand' && pl.sinkT > 80) pl.y = pl.origY + (pl.sinkT - 80) * .5;
+  // Only crumble/fake/sand platforms carry per-step state
+  for (const pl of subsetOf(G.plats, isBreakable)) {
+    if (pl.type === 'sand') {
+      if (!pl.broken && pl.sinkT > 0 && !(P.onGround && P.y + P.h >= pl.y - 2 && P.y + P.h <= pl.y + 4 && P.x + P.w > pl.x && P.x < pl.x + pl.w)) pl.sinkT = Math.max(0, pl.sinkT - 1);
+      if (pl.sinkT > 80) pl.y = pl.origY + (pl.sinkT - 80) * .5;
+    } else if (pl.type !== 'broken' && pl.broken) { pl.breakT--; if (pl.breakT <= 0) pl.type = 'broken'; }
   }
   // Moving platform carry
   if (G.onMoving) { P.x += (G.onMoving.mvx || 0) * d; P.y += (G.onMoving.evy || 0) * d; }
   // Spikes
-  for (const sp of G.spikes) if (ov(P.x + 2, P.y + 2, P.w - 4, P.h - 4, sp.x, sp.y, sp.w, sp.h)) { killP('尖刺穿過狗狗的圓滾身體'); return; }
+  if (forEachNear(G.spikes, P, hitSpike)) return;
   // Enemies
   for (const e of G.enemies) {
     if (!e.alive) continue;
@@ -111,7 +127,7 @@ export function physicsStep(K) {
     }
   }
   // Coins
-  for (const c of G.coins) if (!c.got && ov(P.x, P.y, P.w, P.h, c.x - 10, c.y - 10, 20, 20)) { c.got = true; G.score += c.bone ? 80 : 50; sfx(c.bone ? 'bone' : 'coin'); addF(c.x, c.y - 12, c.bone ? '+80 🦴' : '+50', '#ffd700'); }
+  forEachNear(G.coins, P, collectCoin);
   // Pit / left
   if (P.y > 560) { killP('跌入無底深淵，骨頭再見'); return; }
   if (P.x < -60) { killP('反方向沒有骨頭，只有懸崖'); return; }

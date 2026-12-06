@@ -123,6 +123,7 @@ function createGame() {
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     beforeParse(window) {
+      window.__ENABLE_GAME_DEBUG__ = true;
       window.HTMLCanvasElement.prototype.getContext = () => createCtxStub();
       window.addEventListener('error', (e) => errors.push(e.error || e.message));
     },
@@ -251,4 +252,92 @@ test('CSS：手機版設定面板已上移，避免視覺上遮住跳躍按鈕',
     HTML.includes('#settings-panel { bottom:104px; }'),
     '應在 pointer:coarse 媒體查詢內找到 #settings-panel 的 bottom:104px 調整'
   );
+});
+
+/* ═══ 效能與安全回歸測試 ═════════════════════════════════════════════════ */
+
+test('spatial：索引查詢涵蓋所有重疊物件（與全掃描比對），且維持關卡原始順序', async () => {
+  const { indexFor } = await import('../src/spatial.js');
+  const { buildLevel } = await import('../src/levels/index.js');
+  for (let lvl = 0; lvl < 6; lvl++) {
+    const { plats } = buildLevel(lvl);
+    for (let x = -200; x < 4000; x += 37) {
+      const ids = indexFor(plats).query(x, x + 200);
+      assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
+      plats.forEach((p, i) => { if (p.x < x + 200 && p.x + p.w > x) assert.ok(ids.includes(i), `level ${lvl} x=${x} 漏掉 ${i}`); });
+    }
+  }
+});
+
+test('loop：不論螢幕更新率，每秒都模擬約 60 步', async () => {
+  const { createStepper } = await import('../src/loop.js');
+  for (const hz of [30, 59.94, 60, 75, 144, 240]) {
+    let steps = 0;
+    const advance = createStepper(() => { steps++; });
+    for (let i = 0; i <= Math.round(hz * 10); i++) advance(i * 1000 / hz);
+    assert.ok(Math.abs(steps - 600) <= 3, `${hz}Hz 模擬了 ${steps} 步`);
+  }
+});
+
+test('loop：長時間停頓後不會一次補跑大量步數', async () => {
+  const { createStepper, MAX_STEPS } = await import('../src/loop.js');
+  const advance = createStepper(() => {});
+  advance(0);
+  assert.equal(advance(60000), MAX_STEPS);
+});
+
+test('settings：儲存被瀏覽器封鎖時退回記憶體，不拋出例外', async () => {
+  const { createSafeStorage } = await import('../src/settings.js');
+  const blocked = createSafeStorage(() => { throw new Error('SecurityError'); });
+  blocked.setItem('k', 1);
+  assert.equal(blocked.getItem('k'), '1');
+  const full = createSafeStorage(() => ({ getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } }));
+  full.setItem('k', 2);
+  assert.equal(full.getItem('k'), '2');
+});
+
+test('settings：未知或惡意的語言值一律退回中文', async () => {
+  const settings = await import(`../src/settings.js?fresh=${Date.now()}-${Math.random()}`);
+  for (const bad of ['<img src=x onerror=alert(1)>', '__proto__', 'constructor']) {
+    settings.setLang(bad);
+    assert.equal(settings.lang, 'zh');
+  }
+});
+
+test('effects：粒子與浮動文字有上限', async () => {
+  const { G } = await import('../src/state.js');
+  const { boom, addF, MAX_PARTICLES, MAX_FLOATS } = await import('../src/effects.js');
+  for (let i = 0; i < 1000; i++) { boom(0, 0, '#fff'); addF(0, 0, 'x'); }
+  assert.equal(G.particles.length, MAX_PARTICLES);
+  assert.equal(G.floats.length, MAX_FLOATS);
+});
+
+test('built index.html：CSP 雜湊與內嵌腳本相符', () => {
+  const script = HTML.replace(/\r\n/g, '\n').match(/<script>([\s\S]*?)<\/script>/)[1];
+  const hash = require('crypto').createHash('sha256').update(script, 'utf8').digest('base64');
+  assert.ok(HTML.includes(`script-src 'sha256-${hash}'`));
+  assert.ok(HTML.includes("default-src 'none'"));
+});
+
+test('built index.html：一般玩家頁面不暴露 debug hook', () => {
+  const dom = new JSDOM(HTML, {
+    url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true,
+    beforeParse(window) { window.HTMLCanvasElement.prototype.getContext = () => createCtxStub(); },
+  });
+  assert.equal(dom.window.__GAME__, undefined);
+  dom.window.close();
+});
+
+test('built index.html：標題與選角畫面按 R 不會跳過流程；失焦會放開按鍵', async () => {
+  await withGame(async (window) => {
+    for (const state of ['title', 'charSelect', 'story']) {
+      window.__GAME__.state = state;
+      fireKey(window, 'keydown', 'KeyR');
+      fireKey(window, 'keyup', 'KeyR');
+      assert.equal(window.__GAME__.state, state);
+    }
+    fireKey(window, 'keydown', 'ArrowRight');
+    window.dispatchEvent(new window.Event('blur'));
+    assert.equal(window.__GAME__.K.ArrowRight, false);
+  });
 });

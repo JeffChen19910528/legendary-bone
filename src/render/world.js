@@ -1,7 +1,7 @@
 'use strict';
 /* ═══ DRAW: SPIKES / SIGN / COIN / GOAL / PARTICLES / FLOATS ═════════════ */
 import { ctx } from './canvas.js';
-import { wx, wy, rr } from './utils.js';
+import { wx, wy, rr, isInView } from './utils.js';
 import { G } from '../state.js';
 
 export function drawSpike(sp) {
@@ -51,6 +51,7 @@ export function drawGoal() {
 
 export function drawProjs() {
   for (const pr of G.projs) {
+    if (!isInView(pr.x)) continue;
     ctx.save(); ctx.translate(wx(pr.x), wy(pr.y));
     if (pr.kind === 'slime') { ctx.fillStyle = '#76c442'; ctx.beginPath(); ctx.ellipse(0, 0, 7, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#a5d6a7'; ctx.beginPath(); ctx.arc(-2, -1, 2, 0, Math.PI * 2); ctx.fill(); }
     else if (pr.kind === 'venom') { ctx.fillStyle = '#7b1fa2'; ctx.beginPath(); ctx.ellipse(0, 0, 5, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ce93d8'; ctx.beginPath(); ctx.arc(-1, -2, 1.5, 0, Math.PI * 2); ctx.fill(); }
@@ -62,9 +63,9 @@ export function drawProjs() {
 }
 
 export function drawParticles() {
-  for (const p of G.particles) { ctx.save(); ctx.globalAlpha = p.life / p.maxLife; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(wx(p.x), wy(p.y), p.r * (p.life / p.maxLife), 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+  for (const p of G.particles) { if (!isInView(p.x)) continue; ctx.save(); ctx.globalAlpha = p.life / p.maxLife; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(wx(p.x), wy(p.y), p.r * (p.life / p.maxLife), 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
 }
 
 export function drawFloats() {
-  for (const t of G.floats) { ctx.save(); ctx.globalAlpha = t.life / 80; ctx.fillStyle = t.c; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(t.t, wx(t.x), wy(t.y)); ctx.restore(); }
+  for (const t of G.floats) { if (!isInView(t.x)) continue; ctx.save(); ctx.globalAlpha = t.life / 80; ctx.fillStyle = t.c; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(t.t, wx(t.x), wy(t.y)); ctx.restore(); }
 }
